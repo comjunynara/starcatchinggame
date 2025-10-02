@@ -216,7 +216,6 @@
             const endY = containerHeight + 20;
 
             // 애니메이션을 위한 변수 설정 (CSS var(--dx), var(--dy) 사용)
-            // 별이 대각선으로 떨어지는 효과를 위해 startX와 endX, startY와 endY의 차이를 이용
             const dx = endX - startX;
             const dy = endY - startY;
 
@@ -225,8 +224,10 @@
             star.style.setProperty('--dx', `${dx}px`);
             star.style.setProperty('--dy', `${dy}px`);
             
-            // 떨어지는 속도 랜덤 설정 (1.5초 ~ 3.5초)
-            const duration = Math.random() * 2 + 1.5;
+            // ⭐⭐⭐ 수정된 부분: 떨어지는 속도 랜덤 설정 (2.5초 ~ 5.0초로 변경) ⭐⭐⭐
+            // 이전: (1.5초 ~ 3.5초)
+            // 현재: (2.5초 ~ 5.0초) -> 약 1.5초 정도 느려짐
+            const duration = Math.random() * 2.5 + 2.5; 
             star.style.animationDuration = `${duration}s`;
 
             star.onclick = handleStarClick;
