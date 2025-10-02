@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>별똥별 잡기 게임 (Shooting Star Catcher)</title>
+    <style>
+        /*
+         * CSS: 귀엽고 심플한 도트 스타일 (Dot Style)
+         */
+        body {
+            font-family: 'Arial', sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            background-color: #1a1a2e; /* 어두운 밤하늘 배경 */
+            color: #fff;
+            overflow: hidden; /* 별이 화면 밖으로 나갈 때 스크롤 방지 */
+            cursor: crosshair;
+        }
+
+        #game-container {
+            width: 100%;
+            height: 100vh;
+            position: relative;
+            overflow: hidden;
+            border: 5px solid #ffde6d; /* 게임 영역 테두리 */
+            box-shadow: 0 0 20px rgba(255, 222, 109, 0.5);
+        }
+
+        #info-bar {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 10;
+            display: flex;
+            gap: 40px;
+            padding: 10px 20px;
+            background-color: rgba(0, 0, 0, 0.5);
+            border-radius: 8px;
+            font-size: 1.2em;
+            letter-spacing: 1px;
+            border: 2px solid #a4b3f8;
+            font-weight: bold;
+        }
+
+        /* 별 (Shooting Star) 스타일 */
+        .star {
+            position: absolute;
+            width: 20px; /* 도트 스타일 크기 */
+            height: 20px;
+            background-color: #ffe082; /* 밝은 노란색 */
+            box-shadow: 0 0 10px #ffe082;
+            border-radius: 50%; /* 둥근 별 */
+            cursor: pointer;
+            transition: opacity 0.3s ease-out; /* 클릭 시 투명도 변화 */
+            animation: fall linear forwards;
+            z-index: 5;
+            /* 픽셀 아트 느낌을 위해 box-shadow로 작은 도트 표현 (선택 사항) */
+            /* box-shadow: 2px 2px 0 #fff, -2px -2px 0 #fff, 2px -2px 0 #fff, -2px 2px 0 #fff; */
+        }
+        
+        @keyframes fall {
+            from { transform: translate(0, 0); opacity: 1; }
+            to { transform: translate(var(--dx), var(--dy)); opacity: 0; }
+        }
+
+        /* 소원 텍스트 스타일 */
+        #wish-text {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 3em;
+            color: #fff;
+            text-shadow: 0 0 15px #f8a4e6, 0 0 30px #f8a4e6;
+            z-index: 20;
+            opacity: 0;
+            transition: opacity 0.3s ease-in-out;
+            pointer-events: none; /* 클릭 방지 */
+            font-weight: bold;
+            letter-spacing: 2px;
+        }
+        
+        #wish-text.show {
+            opacity: 1;
+        }
+        
+        /* 게임 오버/시작 화면 스타일 */
+        #start-screen, #game-over-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.85);
+            z-index: 50;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            padding: 20px;
+        }
+
+        .screen-content {
+            padding: 30px 50px;
+            background-color: #2a2a4e;
+            border: 5px solid #a4b3f8;
+            border-radius: 10px;
+            box-shadow: 0 0 30px rgba(164, 179, 248, 0.7);
+        }
+
+        h1 {
+            color: #ffe082;
+            font-size: 3em;
+            margin-bottom: 20px;
+        }
+
+        button {
+            padding: 15px 30px;
+            font-size: 1.5em;
+            cursor: pointer;
+            border: 3px solid #f8a4e6;
+            background-color: #4a1e4e;
+            color: #fff;
+            border-radius: 8px;
+            margin-top: 20px;
+            transition: background-color 0.3s, transform 0.1s;
+        }
+
+        button:hover {
+            background-color: #6a2e6e;
+            transform: scale(1.05);
+        }
+
+        button:active {
+            transform: scale(0.95);
+        }
+    </style>
+</head>
+<body>
+    <div id="game-container">
+        
+        <div id="info-bar">
+            <div id="score-display">점수: 0</div>
+            <div id="timer-display">시간: 20s</div>
+        </div>
+
+        <div id="wish-text">Make a wish!</div>
+
+        <div id="start-screen">
+            <div class="screen-content">
+                <h1>별똥별 잡기 게임</h1>
+                <p>제한 시간 20초 안에 떨어지는 별을 클릭하세요!</p>
+                <button onclick="startGame()">게임 시작</button>
+            </div>
+        </div>
+        
+        <div id="game-over-screen" style="display: none;">
+            <div class="screen-content">
+                <h1>게임 오버!</h1>
+                <p id="final-score"></p>
+                <button onclick="window.location.reload()">다시 하기</button>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        //
+        // JavaScript: 게임 로직
+        //
+        const GAME_DURATION = 20; // 20초 제한 시간
+        const SPAWN_INTERVAL = 800; // 별 생성 간격 (ms)
+        
+        let score = 0;
+        let timeLeft = GAME_DURATION;
+        let gameRunning = false;
+        let timerInterval;
+        let spawnInterval;
+
+        const gameContainer = document.getElementById('game-container');
+        const scoreDisplay = document.getElementById('score-display');
+        const timerDisplay = document.getElementById('timer-display');
+        const wishText = document.getElementById('wish-text');
+        const startScreen = document.getElementById('start-screen');
+        const gameOverScreen = document.getElementById('game-over-screen');
+        const finalScoreDisplay = document.getElementById('final-score');
+        
+        // 점수 업데이트
+        function updateScore() {
+            scoreDisplay.textContent = `점수: ${score}`;
+        }
+        
+        // 별 생성 및 애니메이션
+        function createStar() {
+            if (!gameRunning) return;
+
+            const star = document.createElement('div');
+            star.classList.add('star');
+            
+            // 컨테이너 크기
+            const containerWidth = gameContainer.offsetWidth;
+            const containerHeight = gameContainer.offsetHeight;
+
+            // 랜덤 시작 위치 (화면 상단 근처)
+            const startX = Math.random() * (containerWidth - 40) + 20;
+            const startY = -20; // 화면 밖에서 시작
+
+            // 랜덤 도착 위치 (화면 하단 근처)
+            const endX = Math.random() * (containerWidth * 0.8) + (containerWidth * 0.1);
+            const endY = containerHeight + 20;
+
+            // 애니메이션을 위한 변수 설정 (CSS var(--dx), var(--dy) 사용)
+            // 별이 대각선으로 떨어지는 효과를 위해 startX와 endX, startY와 endY의 차이를 이용
+            const dx = endX - startX;
+            const dy = endY - startY;
+
+            star.style.left = `${startX}px`;
+            star.style.top = `${startY}px`;
+            star.style.setProperty('--dx', `${dx}px`);
+            star.style.setProperty('--dy', `${dy}px`);
+            
+            // 떨어지는 속도 랜덤 설정 (1.5초 ~ 3.5초)
+            const duration = Math.random() * 2 + 1.5;
+            star.style.animationDuration = `${duration}s`;
+
+            star.onclick = handleStarClick;
+            
+            // 별이 애니메이션 종료 시 자동 제거
+            star.onanimationend = () => {
+                star.remove();
+            };
+
+            gameContainer.appendChild(star);
+        }
+
+        // 별 클릭 처리
+        function handleStarClick(event) {
+            if (!gameRunning) return;
+            
+            score += 1;
+            updateScore();
+            
+            const clickedStar = event.target;
+            clickedStar.style.opacity = '0'; // 클릭 시 별 바로 사라지게
+            clickedStar.onclick = null; // 중복 클릭 방지
+            
+            // "Make a wish!" 텍스트 표시
+            showWishText(event.clientX, event.clientY);
+
+            // 잠시 후 DOM에서 제거
+            setTimeout(() => {
+                clickedStar.remove();
+            }, 300);
+        }
+
+        // "Make a wish!" 텍스트 표시
+        function showWishText(x, y) {
+            wishText.classList.add('show');
+            // 클릭한 위치 근처에 표시
+            wishText.style.left = `${x}px`;
+            wishText.style.top = `${y}px`;
+            
+            // 텍스트가 중앙에 오도록 자신의 크기만큼 보정 (근사치)
+            wishText.style.transform = 'translate(-50%, -50%)'; 
+
+            setTimeout(() => {
+                wishText.classList.remove('show');
+            }, 700); // 0.7초 동안 표시
+        }
+
+        // 타이머 시작
+        function startTimer() {
+            timerInterval = setInterval(() => {
+                timeLeft -= 1;
+                timerDisplay.textContent = `시간: ${timeLeft}s`;
+                
+                if (timeLeft <= 0) {
+                    clearInterval(timerInterval);
+                    endGame();
+                }
+            }, 1000);
+        }
+        
+        // 게임 시작
+        function startGame() {
+            score = 0;
+            timeLeft = GAME_DURATION;
+            gameRunning = true;
+            
+            updateScore();
+            timerDisplay.textContent = `시간: ${timeLeft}s`;
+            startScreen.style.display = 'none'; // 시작 화면 숨김
+            gameOverScreen.style.display = 'none'; // 게임 오버 화면 숨김 (혹시 모르니)
+
+            // 기존 별 제거
+            document.querySelectorAll('.star').forEach(star => star.remove());
+
+            // 별 생성 시작
+            spawnInterval = setInterval(createStar, SPAWN_INTERVAL);
+            
+            // 타이머 시작
+            startTimer();
+        }
+
+        // 게임 종료
+        function endGame() {
+            gameRunning = false;
+            clearInterval(spawnInterval);
+            
+            // 게임 오버 화면 표시
+            finalScoreDisplay.textContent = `최종 점수: ${score}점`;
+            gameOverScreen.style.display = 'flex';
+
+            // 모든 별 제거 (화면 정리)
+            document.querySelectorAll('.star').forEach(star => star.remove());
+        }
+
+        // 초기 설정
+        updateScore();
+    </script>
+</body>
+</html>
