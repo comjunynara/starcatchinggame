@@ -50,19 +50,43 @@
         /* 별 (Shooting Star) 스타일 */
         .star {
             position: absolute;
-            width: 20px; /* 도트 스타일 크기 */
-            height: 20px;
+            width: 40px; /* ⭐ 수정된 부분: 별 크기 20px -> 40px ⭐ */
+            height: 40px;
             background-color: #ffe082; /* 밝은 노란색 */
-            box-shadow: 0 0 10px #ffe082;
+            box-shadow: 0 0 15px #ffe082, 0 0 25px rgba(255, 224, 130, 0.7); /* 그림자 효과 강화 */
             border-radius: 50%; /* 둥근 별 */
             cursor: pointer;
             transition: opacity 0.3s ease-out; /* 클릭 시 투명도 변화 */
             animation: fall linear forwards;
             z-index: 5;
-            /* 픽셀 아트 느낌을 위해 box-shadow로 작은 도트 표현 (선택 사항) */
-            /* box-shadow: 2px 2px 0 #fff, -2px -2px 0 #fff, 2px -2px 0 #fff, -2px 2px 0 #fff; */
+            display: flex; /* 불꽃 효과를 위해 flex 사용 */
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* 불꽃 (Flame) 스타일 */
+        .flame {
+            position: absolute;
+            width: 15px; /* 불꽃 크기 */
+            height: 15px;
+            background: radial-gradient(circle at center, #ff8c00 0%, #ff4500 50%, transparent 100%); /* 그라데이션 불꽃 */
+            border-radius: 50%;
+            opacity: 0.8;
+            animation: flame-flicker 0.5s infinite alternate; /* 불꽃 깜빡임 애니메이션 */
+            z-index: 4; /* 별 뒤에 위치 */
+            transform: translateY(20px); /* 별 아래에 위치 */
         }
         
+        .star .flame:nth-child(1) { transform: translate(-10px, 20px) scale(0.8); animation-delay: 0s; }
+        .star .flame:nth-child(2) { transform: translate(0px, 25px) scale(1.0); animation-delay: 0.1s; }
+        .star .flame:nth-child(3) { transform: translate(10px, 20px) scale(0.7); animation-delay: 0.2s; }
+
+
+        @keyframes flame-flicker {
+            from { opacity: 0.8; transform: scale(1); }
+            to { opacity: 0.5; transform: scale(1.2); }
+        }
+       
         @keyframes fall {
             from { transform: translate(0, 0); opacity: 1; }
             to { transform: translate(var(--dx), var(--dy)); opacity: 0; }
@@ -175,7 +199,7 @@
         // JavaScript: 게임 로직
         //
         const GAME_DURATION = 20; // 20초 제한 시간
-        const SPAWN_INTERVAL = 800; // 별 생성 간격 (ms)
+        const SPAWN_INTERVAL = 1000; // ⭐ 수정된 부분: 별 생성 간격 800ms -> 1000ms (1초) ⭐
         
         let score = 0;
         let timeLeft = GAME_DURATION;
@@ -203,17 +227,24 @@
             const star = document.createElement('div');
             star.classList.add('star');
             
+            // 불꽃 효과 추가 (3개의 불꽃)
+            for (let i = 0; i < 3; i++) {
+                const flame = document.createElement('div');
+                flame.classList.add('flame');
+                star.appendChild(flame);
+            }
+
             // 컨테이너 크기
             const containerWidth = gameContainer.offsetWidth;
             const containerHeight = gameContainer.offsetHeight;
 
             // 랜덤 시작 위치 (화면 상단 근처)
-            const startX = Math.random() * (containerWidth - 40) + 20;
-            const startY = -20; // 화면 밖에서 시작
+            const startX = Math.random() * (containerWidth - 80) + 40; // ⭐ 별 크기 고려해서 조정 ⭐
+            const startY = -40; // ⭐ 별 크기 고려해서 화면 밖에서 시작 ⭐
 
             // 랜덤 도착 위치 (화면 하단 근처)
             const endX = Math.random() * (containerWidth * 0.8) + (containerWidth * 0.1);
-            const endY = containerHeight + 20;
+            const endY = containerHeight + 40; // ⭐ 별 크기 고려해서 화면 밖으로 나가도록 조정 ⭐
 
             // 애니메이션을 위한 변수 설정 (CSS var(--dx), var(--dy) 사용)
             const dx = endX - startX;
@@ -224,10 +255,10 @@
             star.style.setProperty('--dx', `${dx}px`);
             star.style.setProperty('--dy', `${dy}px`);
             
-            // ⭐⭐⭐ 수정된 부분: 떨어지는 속도 랜덤 설정 (2.5초 ~ 5.0초로 변경) ⭐⭐⭐
-            // 이전: (1.5초 ~ 3.5초)
-            // 현재: (2.5초 ~ 5.0초) -> 약 1.5초 정도 느려짐
-            const duration = Math.random() * 2.5 + 2.5; 
+            // ⭐⭐⭐ 수정된 부분: 떨어지는 속도 더 느리게 (3.5초 ~ 6.0초로 변경) ⭐⭐⭐
+            // 이전: (2.5초 ~ 5.0초)
+            // 현재: (3.5초 ~ 6.0초) -> 약 1초 정도 더 느려짐
+            const duration = Math.random() * 2.5 + 3.5; 
             star.style.animationDuration = `${duration}s`;
 
             star.onclick = handleStarClick;
@@ -247,17 +278,19 @@
             score += 1;
             updateScore();
             
-            const clickedStar = event.target;
-            clickedStar.style.opacity = '0'; // 클릭 시 별 바로 사라지게
-            clickedStar.onclick = null; // 중복 클릭 방지
-            
-            // "Make a wish!" 텍스트 표시
-            showWishText(event.clientX, event.clientY);
+            const clickedStar = event.target.closest('.star'); // 불꽃이 클릭될 수도 있으므로 .star 부모 찾기
+            if (clickedStar) {
+                clickedStar.style.opacity = '0'; // 클릭 시 별 바로 사라지게
+                clickedStar.onclick = null; // 중복 클릭 방지
+                
+                // "Make a wish!" 텍스트 표시
+                showWishText(event.clientX, event.clientY);
 
-            // 잠시 후 DOM에서 제거
-            setTimeout(() => {
-                clickedStar.remove();
-            }, 300);
+                // 잠시 후 DOM에서 제거
+                setTimeout(() => {
+                    clickedStar.remove();
+                }, 300);
+            }
         }
 
         // "Make a wish!" 텍스트 표시
